@@ -96,6 +96,19 @@ def get_notes_with_embeddings(target=None):
         rows = conn.execute(query, params).fetchall()
         return [dict(r) for r in rows]
 
+def delete_note(note_id):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+        conn.commit()
+
+def delete_target(target_name):
+    with sqlite3.connect(DB_PATH) as conn:
+        # Delete all notes associated with the target first
+        conn.execute("DELETE FROM notes WHERE target = ?", (target_name,))
+        # Then delete the target itself
+        conn.execute("DELETE FROM targets WHERE name = ?", (target_name,))
+        conn.commit()
+
 # ---------- Gemini Functions ----------
 def generate_embedding(client, text):
     try:
@@ -193,6 +206,15 @@ with st.sidebar:
     st.divider()
     selected_target = st.selectbox("Active Target", ["All"] + targets if targets else ["No targets yet"])
 
+    # Danger Zone: Delete Target
+    if targets and selected_target != "All" and selected_target != "No targets yet":
+        st.divider()
+        st.subheader("⚠️ Danger Zone")
+        if st.button(f"🗑️ Delete Target: {selected_target}"):
+            delete_target(selected_target)
+            st.success(f"Target '{selected_target}' and its notes deleted!")
+            st.rerun()
+
 # Main tabs
 tab1, tab2, tab3, tab4 = st.tabs(["📝 Add Note", "🔍 Semantic Search", "📋 Browse Notes", "📄 Generate Report"])
 
@@ -254,17 +276,28 @@ with tab2:
 
 # Tab 3: Browse Notes
 with tab3:
-    st.subheader("Browse Notes")
+    st.subheader("Browse & Delete Notes")
     
     browse_target = None if selected_target == "All" else selected_target
     notes = get_notes(target=browse_target)
     
     if notes:
         for note in notes:
-            with st.expander(f"[{note['phase']}] {note['title']} — {note['target']} ({note['created_at'][:10]})"):
-                st.text(note["content"])
+            # Use columns to put the note on the left and the delete button on the right
+            col1, col2 = st.columns([8, 1])
+            
+            with col1:
+                with st.expander(f"[{note['phase']}] {note['title']} — {note['target']} ({note['created_at'][:10]})"):
+                    st.text(note["content"])
+            
+            with col2:
+                # Streamlit requires a unique key for every button in a loop
+                if st.button("🗑️", key=f"del_{note['id']}", help="Delete this note"):
+                    delete_note(note["id"])
+                    st.success("Note deleted!")
+                    st.rerun()
     else:
-        st.info("No notes yet. Add some in the 'Add Note' tab.")
+        st.info("No notes found. Add some in the 'Add Note' tab.")
 
 # Tab 4: Generate Report
 with tab4:
