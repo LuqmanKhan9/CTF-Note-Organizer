@@ -12,7 +12,7 @@ st.set_page_config(page_title="CTF Note Organizer", page_icon="🔐", layout="wi
 
 DB_PATH = "ctf_notes.db"
 EMBED_MODEL = "gemini-embedding-001"
-GEN_MODEL = "gemini-2.5-flash"
+GEN_MODEL = "gemini-3.5-flash-lite"
 
 # ---------- Gemini Client ----------
 def get_gemini_client():
